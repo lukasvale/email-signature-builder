@@ -2,70 +2,236 @@ import { resolveAssetBase } from './config.js';
 
 const FIELD_IDS = ['name', 'jobTitleLocal', 'jobTitleEng', 'phone', 'email'];
 
+// Set only by the Tilda package (tools/build-tilda.mjs), which runs the app in a
+// shadow root with the templates built in.
+const embed = typeof SIGNATURE_EMBED === 'undefined' ? null : SIGNATURE_EMBED;
+const root  = embed ? embed.root : document;
+
 const els = {
-  template: document.getElementById('template'),
-  preview: document.getElementById('preview'),
-  copyBtn: document.getElementById('copyBtn'),
-  copyStatus: document.getElementById('copyStatus'),
-  manual: document.getElementById('manualFallback'),
-  manualStage: document.getElementById('manualStage'),
+  templateRow: root.getElementById('templateRow'),
+  thumbRow:    root.getElementById('thumbRow'),
+  unavailable:      root.getElementById('unavailable'),
+  unavailableTitle: root.getElementById('unavailableTitle'),
+  unavailableBtn:   root.getElementById('unavailableBtn'),
+  pickerStatus:     root.getElementById('pickerStatus'),
+  preview:     root.getElementById('preview'),
+  skeleton:    root.getElementById('skeleton'),
+  copyBtn:     root.getElementById('copyBtn'),
+  actionsRow:  root.getElementById('actionsRow'),
+  editHint:    root.getElementById('editHint'),
+  manual:      root.getElementById('manualFallback'),
+  manualStage: root.getElementById('manualStage'),
 };
-FIELD_IDS.forEach((id) => (els[id] = document.getElementById(id)));
 
-// Raw template HTML, keyed by template id, fetched lazily.
-const templateCache = new Map();
+// ─── State ─────────────────────────────────────────────────────────────────
+
 let currentTemplateText = '';
+const templateCache = new Map();
 
-// --- helpers -------------------------------------------------------------
+let registry = null;          // templates/index.json
+let selectedTemplateId = '';
+let selectedCountryId = '';
+let loadRequest = 0;          // ignores responses from a superseded selection
 
-function escapeHtml(value) {
-  return value
+// Typed values — persists when switching templates
+const fieldValues = {
+  name: '', jobTitleLocal: '', jobTitleEng: '', phone: '', email: '',
+};
+
+// Placeholder text — updated per country
+let fieldPlaceholders = {
+  name:          'Name Surname',
+  jobTitleLocal: 'Job title in local language',
+  jobTitleEng:   'Job title in English language',
+  phone:         '+371 20 000 000',
+  email:         'name@example.com',
+};
+
+let hintFaded = false;
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+
+function escapeHtml(v) {
+  return String(v)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
 
-// Read form values. When previewMode=true, fall back to the input's
-// placeholder text so the preview always shows a full, complete signature.
-function readForm(previewMode = false) {
-  const data = {};
-  FIELD_IDS.forEach((id) => {
-    const el = els[id];
-    const val = el.value.trim();
-    data[id] = previewMode && !val ? el.placeholder : val;
-  });
-  return data;
+// Parses template markup in a detached document, so images don't request
+// their unresolved {{assetBase}} URLs.
+function inertHost(markup) {
+  const host = document.implementation.createHTMLDocument('').createElement('div');
+  host.innerHTML = markup;
+  return host;
 }
 
-// Render a template string against a data object.
-// 1) Build a DOM to cleanly remove rows for blank fields.
-// 2) Strip authoring attributes/comments that shouldn't travel into emails.
-// 3) Replace {{tokens}} with escaped values.
-function render(templateText, data) {
-  const host = document.createElement('div');
-  host.innerHTML = templateText;
+// ─── Editable render ───────────────────────────────────────────────────────
+// Attribute tokens (src, href) are resolved via DOM walk first so they never
+// get wrapped in <span> tags. Text-content tokens become contenteditable .fz spans.
 
-  // Remove rows whose single token is blank.
+function renderEditable() {
+  if (!currentTemplateText) return;
+
+  const host = inertHost(currentTemplateText);
+
+  const assetBase = resolveAssetBase();
+
+  // Pass 1 — fix attribute tokens via DOM (safe, no regex-on-HTML)
+  host.querySelectorAll('*').forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      if (!attr.value.includes('{{')) return;
+      let val = attr.value.replace(/\{\{assetBase\}\}/g, assetBase);
+      FIELD_IDS.forEach((id) => {
+        val = val.replace(
+          new RegExp(`\\{\\{${id}\\}\\}`, 'g'),
+          fieldValues[id] || fieldPlaceholders[id] || ''
+        );
+      });
+      val = val.replace(/\{\{\w+\}\}/g, ''); // strip any remaining tokens
+      attr.value = val;
+    });
+  });
+
+  let html = host.innerHTML;
+
+  // Strip authoring comments (keep MSO conditionals)
+  html = html.replace(/<!--([\s\S]*?)-->/g, (m, inner) =>
+    /\[if|endif/i.test(inner) ? m : ''
+  );
+
+  // Pass 2 — separator tokens → live updatable spans
+  html = html
+    .replace(/\{\{slashSuffix\}\}/g, `<span class="fz-sep" data-sep="slash"></span>`)
+    .replace(/\{\{titleSep\}\}/g,    `<span class="fz-sep" data-sep="title"></span>`);
+
+  // Pass 3 — field tokens in text content → contenteditable .fz spans
+  FIELD_IDS.forEach((id) => {
+    const re    = new RegExp(`\\{\\{${id}\\}\\}`, 'g');
+    const value = escapeHtml(fieldValues[id] || '');
+    const ph    = escapeHtml(fieldPlaceholders[id] || '');
+    html = html.replace(re,
+      `<span class="fz" data-field="${id}" contenteditable="true" spellcheck="false" data-placeholder="${ph}">${value}</span>`
+    );
+  });
+
+  els.preview.innerHTML = html;
+  if (els.skeleton) els.skeleton.hidden = true;
+
+  updateSeparators();
+  attachFieldListeners();
+}
+
+// ─── Separator logic ───────────────────────────────────────────────────────
+
+function updateSeparators() {
+  const hasBoth = !!(fieldValues.jobTitleLocal && fieldValues.jobTitleEng);
+  els.preview.querySelectorAll('[data-sep="slash"]').forEach((s) => {
+    s.textContent = hasBoth ? ' /' : '';
+  });
+  els.preview.querySelectorAll('[data-sep="title"]').forEach((s) => {
+    s.textContent = hasBoth ? ' / ' : '';
+  });
+}
+
+// ─── Field listeners + edit-icon injection ─────────────────────────────────
+// Each .fz span gets wrapped in .fz-wrap alongside a pencil icon.
+// .fz-wrap:hover / :focus-within in CSS handles icon visibility reliably
+// because hovering anywhere over the parent keeps :hover true.
+
+const PENCIL_SVG = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <path d="M7.5 1L10 3.5L3.5 10H1V7.5L7.5 1Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M6 2.5L8.5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+</svg>`;
+
+function attachFieldListeners() {
+  els.preview.querySelectorAll('.fz').forEach((span) => {
+    const field = span.dataset.field;
+
+    // Wrap span + inject icon as a sibling inside the wrapper.
+    // Hover on .fz-wrap (parent) stays true whether mouse is on text or icon.
+    const wrap = document.createElement('span');
+    wrap.className = 'fz-wrap';
+    span.parentNode.insertBefore(wrap, span);
+    wrap.appendChild(span);
+
+    const icon = document.createElement('span');
+    icon.className = 'fz-icon';
+    icon.innerHTML = PENCIL_SVG;
+    icon.addEventListener('click', () => span.focus()); // clicking icon = focus field
+    wrap.appendChild(icon);
+
+    // ── Event handlers ──────────────────────────────────────────────────
+
+    span.addEventListener('focus', () => {
+      fadeHint();
+      span.classList.remove('fz--error');
+    });
+
+    span.addEventListener('input', () => {
+      fieldValues[field] = span.innerText.replace(/[\r\n]/g, '').trim();
+      if (field === 'jobTitleLocal' || field === 'jobTitleEng') {
+        updateSeparators();
+      }
+    });
+
+    // No newlines — Enter blurs, Tab moves to next/prev field
+    span.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        navigateField(span, +1);
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        navigateField(span, e.shiftKey ? -1 : +1);
+      }
+    });
+
+    // Strip HTML on paste — plain text only
+    span.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const text = (e.clipboardData.getData('text/plain') || '')
+        .replace(/[\r\n]/g, ' ')
+        .trim();
+      document.execCommand('insertText', false, text);
+    });
+  });
+}
+
+function navigateField(currentSpan, direction) {
+  const spans = [...els.preview.querySelectorAll('.fz')];
+  const next  = spans[spans.indexOf(currentSpan) + direction];
+  if (next) next.focus();
+  else currentSpan.blur();
+}
+
+function fadeHint() {
+  if (hintFaded || !els.editHint) return;
+  hintFaded = true;
+  els.editHint.classList.add('edit-hint--faded');
+}
+
+// ─── Copy-time render ─────────────────────────────────────────────────────
+// Fresh render from original template text — handles data-show-if, slashSuffix.
+// No contenteditable or helper classes in the output.
+
+function render(templateText, data) {
+  const host = inertHost(templateText);
+
   host.querySelectorAll('[data-show-if]').forEach((el) => {
     if (!data[el.getAttribute('data-show-if')]) el.remove();
   });
-  // Remove rows where ALL listed tokens are blank.
   host.querySelectorAll('[data-show-if-any]').forEach((el) => {
     const tokens = el.getAttribute('data-show-if-any').split(',').map((t) => t.trim());
     if (tokens.every((t) => !data[t])) el.remove();
   });
-
-  // Strip helper attributes from kept elements — they must not appear in the
-  // pasted signature markup.
   host.querySelectorAll('[data-show-if], [data-show-if-any]').forEach((el) => {
     el.removeAttribute('data-show-if');
     el.removeAttribute('data-show-if-any');
   });
 
   let html = host.innerHTML;
-
-  // Remove authoring comments but preserve Outlook MSO conditionals.
   html = html.replace(/<!--([\s\S]*?)-->/g, (m, inner) =>
     /\[if|endif/i.test(inner) ? m : ''
   );
@@ -75,111 +241,212 @@ function render(templateText, data) {
     titleSep:    data.jobTitleLocal && data.jobTitleEng ? ' / ' : '',
     slashSuffix: data.jobTitleLocal && data.jobTitleEng ? ' /' : '',
   };
-  FIELD_IDS.forEach((id) => (replacements[id] = escapeHtml(data[id])));
+  FIELD_IDS.forEach((id) => (replacements[id] = escapeHtml(data[id] || '')));
 
   return html
-    .replace(/\{\{(\w+)\}\}/g, (match, token) =>
-      Object.prototype.hasOwnProperty.call(replacements, token) ? replacements[token] : ''
+    .replace(/\{\{(\w+)\}\}/g, (m, t) =>
+      Object.prototype.hasOwnProperty.call(replacements, t) ? replacements[t] : ''
     )
     .trim();
 }
 
-function updatePreview() {
-  if (!currentTemplateText) return;
-  // Pass previewMode=true so empty fields fall back to their placeholder text.
-  const html = render(currentTemplateText, readForm(true));
-  els.preview.innerHTML = html;
-}
+// ─── Validation ────────────────────────────────────────────────────────────
 
-// --- validation ----------------------------------------------------------
-
-function clearErrors() {
+function readEditableValues() {
+  const data = {};
   FIELD_IDS.forEach((id) => {
-    const input = els[id];
-    const errEl = document.getElementById(`${id}-err`);
-    input.classList.remove('field__input--error');
-    if (errEl) errEl.textContent = '';
+    const span = els.preview.querySelector(`[data-field="${id}"]`);
+    data[id] = span ? span.innerText.replace(/[\r\n]/g, '').trim() : '';
   });
+  return data;
 }
 
-// Returns true if all required fields are filled. Otherwise marks errors.
-function validateForm() {
-  clearErrors();
+function validateAndHighlight(data) {
   let valid = true;
+  // Only fields the current template actually shows can be required.
   FIELD_IDS.forEach((id) => {
-    if (!els[id].value.trim()) {
-      els[id].classList.add('field__input--error');
-      const errEl = document.getElementById(`${id}-err`);
-      if (errEl) errEl.textContent = 'Required';
+    const span = els.preview.querySelector(`[data-field="${id}"]`);
+    if (span && !data[id]) {
+      span.classList.remove('fz--error');
+      requestAnimationFrame(() => span.classList.add('fz--error'));
       valid = false;
     }
   });
   return valid;
 }
 
-// --- template loading ----------------------------------------------------
+// ─── Template loading ──────────────────────────────────────────────────────
 
 async function loadRegistry() {
+  if (embed) return embed.registry;
   const res = await fetch('./templates/index.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(`registry ${res.status}`);
   return res.json();
 }
 
-async function loadTemplate(entry) {
-  if (templateCache.has(entry.id)) return templateCache.get(entry.id);
-  const res = await fetch(`./templates/${entry.file}`, { cache: 'no-cache' });
+async function loadTemplate(file) {
+  if (embed) return embed.templates[file];
+  if (templateCache.has(file)) return templateCache.get(file);
+  const res = await fetch(`./templates/${file}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`template ${res.status}`);
   const text = await res.text();
-  templateCache.set(entry.id, text);
+  templateCache.set(file, text);
   return text;
 }
 
-function applyPlaceholders(entry) {
-  if (!entry.placeholders) return;
-  FIELD_IDS.forEach((id) => {
-    if (entry.placeholders[id] !== undefined) {
-      els[id].placeholder = entry.placeholders[id];
-    }
+// ─── Selection ─────────────────────────────────────────────────────────────
+// A signature is one template (Christmas, Classic) in one country version.
+
+function setCopyAvailable(available) {
+  els.copyBtn.disabled = !available;
+  els.editHint.hidden = !available;
+}
+
+function syncPickers() {
+  els.templateRow.querySelectorAll('input').forEach((input) => {
+    input.checked = input.value === selectedTemplateId;
+  });
+
+  const template = registry.templates.find((t) => t.id === selectedTemplateId);
+  els.thumbRow.querySelectorAll('.thumb').forEach((btn) => {
+    const active  = btn.dataset.country === selectedCountryId;
+    const missing = !template.files[btn.dataset.country];
+    btn.classList.toggle('thumb--active', active);
+    btn.classList.toggle('thumb--soon', missing);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.querySelector('.thumb__meta').textContent =
+      missing ? 'Coming soon' : btn.dataset.countryName;
   });
 }
 
-async function selectTemplate(entry) {
+function showUnavailable(template, country) {
+  const fallback = registry.templates.find((t) => t.files[country.id]);
+  const message  = `The ${template.label} version for ${country.brand} is coming soon`;
+
+  els.preview.innerHTML = '';
+  els.unavailableTitle.textContent = message;
+  els.unavailableBtn.hidden = !fallback;
+  if (fallback) {
+    els.unavailableBtn.textContent = `Use ${fallback.label} template`;
+    els.unavailableBtn.onclick = () => {
+      select({ templateId: fallback.id });
+      els.templateRow.querySelector('input:checked').focus();
+    };
+  }
+  els.unavailable.hidden = false;
+  els.pickerStatus.textContent = message;
+}
+
+async function select({ templateId = selectedTemplateId, countryId = selectedCountryId }) {
+  selectedTemplateId = templateId;
+  selectedCountryId  = countryId;
+  const request = ++loadRequest;
+
+  const template = registry.templates.find((t) => t.id === templateId);
+  const country  = registry.countries.find((c) => c.id === countryId);
+  const file     = template.files[countryId];
+
+  Object.assign(fieldPlaceholders, country.placeholders);
+  syncPickers();
+
+  // Nothing from the previous selection may be copied while this one loads.
+  currentTemplateText = '';
+  setCopyAvailable(false);
+  els.manual.hidden = true;
+  els.unavailable.hidden = true;
+  els.pickerStatus.textContent = '';
+
+  if (!file) {
+    if (els.skeleton) els.skeleton.hidden = true;
+    showUnavailable(template, country);
+    return;
+  }
+
   try {
-    applyPlaceholders(entry);
-    currentTemplateText = await loadTemplate(entry);
-    updatePreview();
-  } catch (err) {
-    els.preview.innerHTML = `<p class="preview-error">Could not load template "${escapeHtml(entry.file)}". If you opened this file directly, serve it over a local web server instead (see README).</p>`;
+    const text = await loadTemplate(file);
+    if (request !== loadRequest) return;
+    currentTemplateText = text;
+    renderEditable();
+    setCopyAvailable(true);
+  } catch (_) {
+    if (request !== loadRequest) return;
+    if (els.skeleton) els.skeleton.hidden = true;
+    els.preview.innerHTML = `<p class="preview-error">Could not load this template. Reload the page and try again.</p>`;
   }
 }
 
-// --- copy ----------------------------------------------------------------
+// ─── Picker construction ───────────────────────────────────────────────────
 
-function showCopied(message = 'Copied!') {
-  els.copyStatus.textContent = message;
-  clearTimeout(showCopied._t);
-  showCopied._t = setTimeout(() => (els.copyStatus.textContent = ''), 2500);
+function buildTemplatePicker() {
+  registry.templates.forEach((template) => {
+    const label = document.createElement('label');
+    label.className = 'segmented__option';
+    label.innerHTML = `
+      <input type="radio" name="template" value="${escapeHtml(template.id)}" />
+      <span>${escapeHtml(template.label)}</span>
+    `;
+    label.querySelector('input').addEventListener('change', () =>
+      select({ templateId: template.id })
+    );
+    els.templateRow.appendChild(label);
+  });
 }
 
-// Derive a plain-text fallback from what's currently visible in the preview.
-function plainTextSignature() {
+function buildCountryPicker() {
+  const assetBase = resolveAssetBase();
+
+  registry.countries.forEach((country, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'thumb';
+    btn.type = 'button';
+    btn.dataset.country = country.id;
+    btn.dataset.countryName = country.country;
+    btn.style.setProperty('--i', i);
+    btn.innerHTML = `
+      <span class="thumb__logo-wrap">
+        <img class="thumb__logo" src="${assetBase}/assets/${escapeHtml(country.logo)}" alt="" />
+      </span>
+      <span class="thumb__label">${escapeHtml(country.brand)}</span>
+      <span class="thumb__meta"></span>
+    `;
+    btn.addEventListener('click', () => select({ countryId: country.id }));
+    els.thumbRow.appendChild(btn);
+  });
+}
+
+// ─── Copy ──────────────────────────────────────────────────────────────────
+
+function showCopied() {
+  els.copyBtn.dataset.state = 'copied';
+  clearTimeout(showCopied._t);
+  showCopied._t = setTimeout(() => { els.copyBtn.dataset.state = 'idle'; }, 2200);
+}
+
+function showCopyError() {
+  els.copyBtn.dataset.state = 'error';
+  els.actionsRow.classList.add('actions--error');
+  clearTimeout(showCopyError._t);
+  showCopyError._t = setTimeout(() => {
+    els.copyBtn.dataset.state = 'idle';
+    els.actionsRow.classList.remove('actions--error');
+  }, 2000);
+}
+
+function plainText() {
   return (els.preview.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-// Fallback copy via a temporary contenteditable + execCommand.
 function execCommandCopyHtml(html) {
   const holder = document.createElement('div');
   holder.setAttribute('contenteditable', 'true');
   Object.assign(holder.style, { position: 'fixed', left: '-9999px', top: '0' });
   holder.innerHTML = html;
   document.body.appendChild(holder);
-
   const range = document.createRange();
   range.selectNodeContents(holder);
   const sel = window.getSelection();
   sel.removeAllRanges();
   sel.addRange(range);
-
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (_) {}
   sel.removeAllRanges();
@@ -190,82 +457,70 @@ function execCommandCopyHtml(html) {
 function showManualFallback(html) {
   els.manualStage.innerHTML = html;
   els.manual.hidden = false;
-  els.copyStatus.textContent = '';
 }
 
 async function copySignature() {
-  // Validate first — all fields required.
-  if (!validateForm()) {
-    // Scroll the form into view so the user sees the errors.
-    document.querySelector('.form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    return;
-  }
-  clearErrors();
-
   if (!currentTemplateText) return;
 
-  // Re-render with real values only (no placeholder fallback) for the actual copy.
-  const html = render(currentTemplateText, readForm(false));
-  const text = plainTextSignature();
+  const data = readEditableValues();
+  if (!validateAndHighlight(data)) {
+    showCopyError();
+    const firstError = els.preview.querySelector('.fz--error');
+    if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  const html  = render(currentTemplateText, data);
+  const text  = plainText();
 
   if (navigator.clipboard && typeof window.ClipboardItem !== 'undefined') {
     try {
-      const item = new ClipboardItem({
-        'text/html': new Blob([html], { type: 'text/html' }),
-        'text/plain': new Blob([text], { type: 'text/plain' }),
-      });
-      await navigator.clipboard.write([item]);
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html':  new Blob([html],  { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ]);
       showCopied();
       return;
-    } catch (_) {
-      // fall through to execCommand
-    }
+    } catch (_) {}
   }
 
-  if (execCommandCopyHtml(html)) {
-    showCopied();
-    return;
-  }
-
+  if (execCommandCopyHtml(html)) { showCopied(); return; }
   showManualFallback(html);
 }
 
-// --- init ----------------------------------------------------------------
+// ─── Init ──────────────────────────────────────────────────────────────────
+
+// Links in the preview open in a new tab, so a click never discards typed details.
+function openPreviewLink(e) {
+  const link = e.target.closest('a');
+  if (!link) return;
+  e.preventDefault();
+  if (e.target.closest('.fz-wrap') || !/^https?:/.test(link.href)) return;
+  window.open(link.href, '_blank', 'noopener');
+}
 
 async function init() {
-  FIELD_IDS.forEach((id) => {
-    els[id].addEventListener('input', () => {
-      updatePreview();
-      // Clear the error for this field as soon as the user starts typing.
-      els[id].classList.remove('field__input--error');
-      const errEl = document.getElementById(`${id}-err`);
-      if (errEl) errEl.textContent = '';
-    });
-  });
-
   els.copyBtn.addEventListener('click', copySignature);
+  els.preview.addEventListener('click', openPreviewLink);
+  setCopyAvailable(false);
 
-  let registry;
   try {
     registry = await loadRegistry();
   } catch (_) {
-    els.preview.innerHTML = `<p class="preview-error">Could not load the template list. If you opened this file directly, serve it over a local web server (see README).</p>`;
+    if (els.skeleton) els.skeleton.hidden = true;
+    els.preview.innerHTML = `<p class="preview-error">Could not load templates. Reload the page and try again.</p>`;
     return;
   }
 
-  registry.forEach((entry) => {
-    const opt = document.createElement('option');
-    opt.value = entry.id;
-    opt.textContent = entry.label;
-    els.template.appendChild(opt);
-  });
+  buildTemplatePicker();
+  buildCountryPicker();
 
-  els.template.addEventListener('change', () => {
-    const entry = registry.find((e) => e.id === els.template.value);
-    if (entry) selectTemplate(entry);
+  await select({
+    templateId: registry.defaultTemplate,
+    countryId:  registry.defaultCountry,
   });
-
-  if (registry.length) await selectTemplate(registry[0]);
 }
 
 init();

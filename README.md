@@ -4,15 +4,15 @@ A tiny **static, single-page web app** that lets employees generate a correct,
 on-brand HTML email signature and copy it into their mail client. No login, no
 backend, no database — everything runs in the browser.
 
-Flow: open the URL → type your details → pick a template → see the live preview →
-click **Copy signature** → paste into Outlook / Gmail / Apple Mail.
+Flow: open the URL → pick a template and country → type your details into the
+live preview → click **Copy signature** → paste into Outlook / Gmail / Apple Mail.
 
 ## Project layout
 
 ```
 /                       app source (index.html, main.js, styles.css, config.js)
 /templates/             one .html file per signature template (tokenized)
-/templates/index.json   registry the dropdown reads: [{id, label, file}]
+/templates/index.json   registry the pickers read: countries, templates, defaults
 /assets/                logos + social icons (PNG, served by Pages as public URLs)
 /docs/RULES.md          the HTML-email ruleset + new-template checklist
 /.github/workflows/     Pages build + deploy workflow
@@ -64,16 +64,37 @@ python3 -m http.server 8000
 > Note: only copy a signature for real use from the **deployed** site. Copying
 > while running on `localhost` would embed `localhost` image URLs.
 
-## How to add a new template
+## Templates and countries
 
-1. Create a tokenized HTML file in `/templates/`, following **every rule** in
-   [`docs/RULES.md`](docs/RULES.md). Use [`templates/ld-default.html`](templates/ld-default.html)
-   as the reference pattern.
-2. Add one entry to [`templates/index.json`](templates/index.json):
+A **template** is a design (Christmas, Classic). Each template has one HTML file
+per **country** (`ld` Latvia, `gd` Lithuania, `sp` Poland). Both pickers are
+built from [`templates/index.json`](templates/index.json):
+
+- `defaultTemplate` / `defaultCountry`: what is selected when the page opens.
+- `countries`: the logo cards, with placeholder text for the editable fields.
+- `templates`: the template options. `files` maps a country id to an HTML file.
+  A country with no file shows as **Coming soon**.
+
+### Add a country version to an existing template
+
+For example, the Latvian Christmas signature:
+
+1. Put the badge in `/assets/christmas-ld.png`.
+2. Copy `templates/christmas-gd.html` to `templates/christmas-ld.html`. Change
+   the image, its `alt` text, the link, and take the company text and disclaimer
+   from `templates/ld-default.html`.
+3. In `index.json`, add `"ld": "christmas-ld.html"` to the Christmas `files`.
+
+### Add a new template
+
+1. Create one tokenized HTML file per country in `/templates/`, following
+   **every rule** in [`docs/RULES.md`](docs/RULES.md).
+2. Add an entry to `templates` in `index.json`:
    ```json
-   { "id": "my-template", "label": "Shown in dropdown", "file": "my-template.html" }
+   { "id": "summer", "label": "Summer", "files": { "gd": "summer-gd.html" } }
    ```
-3. Done. The dropdown reads the registry at runtime — nothing else to wire up.
+3. To make it the one selected on open, set `defaultTemplate` to its `id`. After
+   a season ends, set it back to `classic`.
 
 ## How to add / replace images
 
@@ -113,6 +134,26 @@ signature settings)."*
 Test-send to one real account in **each** of: Outlook desktop (Windows),
 Outlook Mac, Outlook on the web, Gmail, Apple Mail — and visually verify. Full
 checklist in [`docs/RULES.md`](docs/RULES.md).
+
+## Publish on Tilda
+
+```bash
+node tools/build-tilda.mjs
+```
+
+This writes `dist/tilda.html`, one snippet holding the whole app. On Tilda:
+
+1. Add the **T123 Embed HTML code** block (Block Library → Other).
+2. Open the block's code editor, replace what is there with the full contents of
+   `dist/tilda.html`, and click **Save and close**.
+3. Publish the page. The editor and preview show the code as text only.
+
+Rebuild and paste again after any change to the app or the templates.
+
+Images are **not** inside the snippet. They load from GitHub Pages by default,
+so new images must be pushed to `main` first. To host them elsewhere, upload the
+`assets` folder and build with `--assets=https://your-host/path` (the files must
+be reachable at `<that URL>/assets/<file>`).
 
 ## Portability to Azure later
 
