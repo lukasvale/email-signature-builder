@@ -121,6 +121,32 @@ function renderEditable() {
 
   updateSeparators();
   attachFieldListeners();
+  fitSignature();
+}
+
+// ─── Width fitting ─────────────────────────────────────────────────────────
+// A template can mark a table [data-fit] so its full-width rows end where the
+// table marked [data-fit-source] ends. Email clients can't do this in HTML
+// alone, so the measured width is written into the signature.
+
+function setTableWidth(table, width) {
+  table.setAttribute('width', width);
+  // Edit the style text directly: going through el.style rewrites every value.
+  table.setAttribute('style',
+    table.getAttribute('style').replace(/(^|;\s*)width\s*:[^;]*/, `$1width:${width}px`));
+}
+
+// Fits the preview and returns the width, or null if the template has no marks.
+function fitSignature() {
+  const source = els.preview.querySelector('[data-fit-source]');
+  const target = els.preview.querySelector('[data-fit]');
+  if (!source || !target) return null;
+  // Give the content room first, or the current width would limit the measurement.
+  setTableWidth(target, 2000);
+  const width = Math.ceil(source.getBoundingClientRect().width);
+  if (!width) return null;
+  setTableWidth(target, width);
+  return width;
 }
 
 // ─── Separator logic ───────────────────────────────────────────────────────
@@ -171,9 +197,12 @@ function attachFieldListeners() {
 
     span.addEventListener('input', () => {
       fieldValues[field] = span.innerText.replace(/[\r\n]/g, '').trim();
+      // Browsers can leave a <br> behind, which would hide the placeholder.
+      if (!fieldValues[field]) span.textContent = '';
       if (field === 'jobTitleLocal' || field === 'jobTitleEng') {
         updateSeparators();
       }
+      fitSignature();
     });
 
     // No newlines — Enter blurs, Tab moves to next/prev field
@@ -216,7 +245,7 @@ function fadeHint() {
 // Fresh render from original template text — handles data-show-if, slashSuffix.
 // No contenteditable or helper classes in the output.
 
-function render(templateText, data) {
+function render(templateText, data, width) {
   const host = inertHost(templateText);
 
   host.querySelectorAll('[data-show-if]').forEach((el) => {
@@ -229,6 +258,13 @@ function render(templateText, data) {
   host.querySelectorAll('[data-show-if], [data-show-if-any]').forEach((el) => {
     el.removeAttribute('data-show-if');
     el.removeAttribute('data-show-if-any');
+  });
+
+  const fit = host.querySelector('[data-fit]');
+  if (fit && width) setTableWidth(fit, width);
+  host.querySelectorAll('[data-fit], [data-fit-source]').forEach((el) => {
+    el.removeAttribute('data-fit');
+    el.removeAttribute('data-fit-source');
   });
 
   let html = host.innerHTML;
@@ -470,7 +506,7 @@ async function copySignature() {
     return;
   }
 
-  const html  = render(currentTemplateText, data);
+  const html  = render(currentTemplateText, data, fitSignature());
   const text  = plainText();
 
   if (navigator.clipboard && typeof window.ClipboardItem !== 'undefined') {

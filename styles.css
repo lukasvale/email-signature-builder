@@ -13,6 +13,8 @@
   --error:          #dc2626;
   --error-glow:     rgba(220, 38, 38, 0.12);
   --error-text:     #b00020;   /* error prose on white surface */
+  --field-tint:       rgba(232, 115, 28, 0.09);   /* empty editable field */
+  --field-tint-hover: rgba(232, 115, 28, 0.16);
   --border-hover:   #cac8c4;   /* interactive border on hover */
 
   --radius-sm: 8px;
@@ -366,11 +368,22 @@ body {
 .fz {
   outline: none;
   cursor: text;
-  border-radius: 2px;
+  caret-color: var(--text);
+  border-radius: 3px;
   /* Dotted underline: the universal "editable" signal */
   text-decoration: underline dotted rgba(232, 115, 28, 0.4);
   text-underline-offset: 3px;
-  transition: background 120ms var(--ease-out);
+  transition:
+    background 120ms var(--ease-out),
+    box-shadow 120ms var(--ease-out);
+}
+
+/* Still to fill in: a soft highlight. The side shadows pad it without moving
+   any text */
+.fz:empty {
+  background: var(--field-tint);
+  box-shadow: -3px 0 0 var(--field-tint), 3px 0 0 var(--field-tint);
+  text-decoration: none;
 }
 
 /* Ghost placeholder when empty */
@@ -383,37 +396,53 @@ body {
 
 @media (hover: hover) and (pointer: fine) {
   .fz-wrap:hover .fz {
-    background: rgba(232, 115, 28, 0.07);
+    background: var(--field-tint-hover);
+    box-shadow: -3px 0 0 var(--field-tint-hover), 3px 0 0 var(--field-tint-hover);
   }
 }
 
-.fz-wrap:focus-within .fz {
-  background: rgba(232, 115, 28, 0.10);
-  text-decoration: underline solid rgba(232, 115, 28, 0.65);
+/* Typing: the highlight clears, leaving the cursor and a solid underline */
+.fz-wrap .fz:focus {
+  background: transparent;
+  box-shadow: none;
+  text-decoration: underline solid var(--accent);
+  text-decoration-thickness: 1.5px;
+}
+
+/* Browsers draw the caret unreliably in an empty inline field, so draw our own
+   at the start of the placeholder */
+.fz:empty:focus { caret-color: transparent; }
+
+.fz:empty:focus::before {
+  box-shadow: -2px 0 0 var(--text);
+  animation: caretBlink 1s steps(1, end) infinite;
 }
 
 /* Error state */
 .fz--error {
   background: rgba(220, 38, 38, 0.09) !important;
+  box-shadow: -3px 0 0 var(--error-glow), 3px 0 0 var(--error-glow) !important;
   text-decoration: underline solid rgba(220, 38, 38, 0.5) !important;
   animation: fieldShake 320ms var(--ease-out);
 }
 
-/* Pencil icon — shown on hover/focus via parent */
+/* Pencil icon — shown on hover. Takes no width, so the preview spacing
+   matches the copied signature */
 .fz-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 13px;
   height: 13px;
-  margin-left: 3px;
+  margin-left: 1px;
+  margin-right: -14px;
   color: var(--accent);
   opacity: 0;
   cursor: text;
   transition: opacity 120ms var(--ease-out);
   vertical-align: middle;
   position: relative;
-  top: -1px;
+  top: -8px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -423,7 +452,8 @@ body {
 }
 
 .fz-wrap:focus-within .fz-icon {
-  opacity: 0.9;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* ─── Edit hint ──────────────────────────────────────────────────────────── */
@@ -737,6 +767,10 @@ kbd {
   75%       { transform: translateX(2px); }
 }
 
+@keyframes caretBlink {
+  50% { box-shadow: -2px 0 0 transparent; }
+}
+
 @keyframes shimmer {
   0%   { background-position:  200% 0; }
   100% { background-position: -200% 0; }
@@ -776,6 +810,8 @@ kbd {
     opacity: 1;
     transform: none;
   }
+
+  .fz:empty:focus::before { animation: none; }
 
   .sk-line {
     animation: none;

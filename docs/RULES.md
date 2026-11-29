@@ -63,6 +63,17 @@ Mark any element that should disappear when its field is blank:
 
 This guarantees no empty lines and no orphaned `/` when one or both sides are blank.
 
+### Fitting the disclaimer to the content (optional)
+To make the divider and disclaimer end where the top row ends:
+
+- Put the top row in its own table with no width, marked `data-fit-source`, and
+  keep its text from wrapping (`nowrap="nowrap"` and `white-space:nowrap`).
+- Mark the outer table `data-fit` and give it a `width` attribute and style.
+- Make the disclaimer table `width="100%"`.
+
+The app measures the first and writes that width onto the second, both in the
+preview and in the copied signature. See `templates/christmas-gd.html`.
+
 ---
 
 ## NEW-TEMPLATE CHECKLIST (a template is "done" only when ALL are true)

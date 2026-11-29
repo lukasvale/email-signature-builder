@@ -7,7 +7,11 @@
   that links to the website. No social icons.
 
   The top row is its own table with no width, so the badge stays 64 px from
-  the longest text line. The outer 450 px width sets the disclaimer width.
+  the longest text line. The gap is padding on the badge cell, because a spacer
+  cell can be squeezed to nothing. Text lines do not wrap. The app measures that
+  table [data-fit-source] and sets the width of the outer table [data-fit], so
+  the divider and disclaimer end where the badge ends. The 3 px right padding on
+  the disclaimer matches the transparent edge of the badge image.
 
   Render-time tokens:
     {{assetBase}}  — absolute asset base URL (see /config.js)
@@ -16,51 +20,48 @@
 
   data-show-if="token"         — row removed when that token is blank
 -->
-<table cellpadding="0" cellspacing="0" border="0" role="presentation" width="450" bgcolor="#ffffff" style="width:450px; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+<table cellpadding="0" cellspacing="0" border="0" role="presentation" data-fit width="394" bgcolor="#ffffff" style="width:394px; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
   <tr>
     <td align="left" bgcolor="#ffffff" style="padding:0; background-color:#ffffff;">
-      <table cellpadding="0" cellspacing="0" border="0" role="presentation" bgcolor="#ffffff" style="background-color:#ffffff;">
+      <table data-fit-source cellpadding="0" cellspacing="0" border="0" role="presentation" bgcolor="#ffffff" style="background-color:#ffffff;">
         <tr>
           <!-- LEFT COLUMN: stacked text -->
           <td valign="middle" bgcolor="#ffffff" style="padding:0; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
             <table cellpadding="0" cellspacing="0" border="0" role="presentation" bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
               <tr data-show-if="name">
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:20px; color:#333333; font-weight:bold; padding:0 0 2px 0;">{{name}}</td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:20px; color:#333333; font-weight:bold; padding:0 0 2px 0;">{{name}}</td>
               </tr>
               <tr data-show-if="jobTitleLocal">
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 0 0;">{{jobTitleLocal}}{{slashSuffix}}</td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 0 0;">{{jobTitleLocal}}{{slashSuffix}}</td>
               </tr>
               <tr data-show-if="jobTitleEng">
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;">{{jobTitleEng}}</td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;">{{jobTitleEng}}</td>
               </tr>
               <tr data-show-if="phone">
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;">Tel. {{phone}}</td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;">Tel. {{phone}}</td>
               </tr>
 
               <tr data-show-if="email">
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;"><a href="mailto:{{email}}" style="color:#333333; text-decoration:none;">{{email}}</a></td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;"><a href="mailto:{{email}}" style="color:#333333; text-decoration:none;">{{email}}</a></td>
               </tr>
               <tr>
                 <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:8px; line-height:8px; height:8px;">&nbsp;</td>
               </tr>
               <tr>
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333;">UAB &#8222;Gera dovana&#8220;</td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333;">UAB &#8222;Gera dovana&#8220;</td>
               </tr>
               <tr>
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333;">J. Jasinskio g. 16A, Vilnius</td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333;">J. Jasinskio g. 16A, Vilnius</td>
               </tr>
               <tr>
-                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px;"><a href="https://www.geradovana.lt" style="color:#E8731C; text-decoration:underline;">www.geradovana.lt</a></td>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px;"><a href="https://www.geradovana.lt" style="color:#E8731C; text-decoration:underline;">www.geradovana.lt</a></td>
               </tr>
             </table>
           </td>
 
-          <!-- spacer column -->
-          <td width="64" bgcolor="#ffffff" style="width:64px; background-color:#ffffff; font-size:0; line-height:0;">&nbsp;</td>
-
           <!-- RIGHT COLUMN: Christmas badge -->
           <!-- Badge source: 300×365 px (2× export) → displayed at 150×183 px -->
-          <td valign="middle" width="150" bgcolor="#ffffff" style="width:150px; padding:0; background-color:#ffffff; font-size:0; line-height:0;"><a href="https://www.geradovana.lt" style="color:#E8731C; text-decoration:none;"><img src="{{assetBase}}/assets/christmas-gd.png" width="150" height="183" alt="Gera dovana. Gerus &#303;sp&#363;d&#382;ius dovanoti gera!" style="display:block; border:0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:16px; color:#E8731C;" /></a></td>
+          <td valign="middle" bgcolor="#ffffff" style="padding:0 0 0 64px; background-color:#ffffff; font-size:0; line-height:0;"><a href="https://www.geradovana.lt" style="color:#E8731C; text-decoration:none;"><img src="{{assetBase}}/assets/christmas-gd.png" width="150" height="183" alt="Gera dovana. Gerus &#303;sp&#363;d&#382;ius dovanoti gera!" style="display:block; border:0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:16px; color:#E8731C;" /></a></td>
         </tr>
       </table>
     </td>
@@ -68,8 +69,8 @@
 
   <!-- FULL-WIDTH: divider + confidentiality disclaimer -->
   <tr>
-    <td bgcolor="#ffffff" style="padding:12px 0 0 0; background-color:#ffffff;">
-      <table cellpadding="0" cellspacing="0" border="0" role="presentation" width="450" bgcolor="#ffffff" style="width:450px; background-color:#ffffff;">
+    <td bgcolor="#ffffff" style="padding:12px 3px 0 0; background-color:#ffffff;">
+      <table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%" bgcolor="#ffffff" style="width:100%; background-color:#ffffff;">
         <tr>
           <td bgcolor="#ffffff" style="background-color:#ffffff; border-top:1px solid #dddddd; font-size:0; line-height:0; height:1px;">&nbsp;</td>
         </tr>
