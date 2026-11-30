@@ -1,0 +1,83 @@
+<!--
+  Super Prezenty — Christmas signature template (Polish).
+  Rules: see /docs/RULES.md — nested tables only, every style inline,
+  absolute https image URLs, PNG/JPG only, forced link colors.
+
+  Same text column as sp-default.html. The right column is a seasonal badge
+  that links to the website. No social icons.
+
+  The top row is its own table with no width, so the badge stays 64 px from
+  the longest text line. The gap is padding on the badge cell, because a spacer
+  cell can be squeezed to nothing. Text lines do not wrap. The app measures that
+  table [data-fit-source] and sets the width of the outer table [data-fit], so
+  the divider and disclaimer end where the badge ends. The 3 px right padding on
+  the disclaimer matches the transparent edge of the badge image.
+
+  Render-time tokens:
+    {{assetBase}}  — absolute asset base URL (see /config.js)
+    {{name}} {{jobTitleLocal}} {{jobTitleEng}} {{phone}} {{email}} — form values
+    {{slashSuffix}} — " /" when BOTH titles present, "" otherwise
+
+  data-show-if="token"         — row removed when that token is blank
+-->
+<table cellpadding="0" cellspacing="0" border="0" role="presentation" data-fit width="394" bgcolor="#ffffff" style="width:394px; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+  <tr>
+    <td align="left" bgcolor="#ffffff" style="padding:0; background-color:#ffffff;">
+      <table data-fit-source cellpadding="0" cellspacing="0" border="0" role="presentation" bgcolor="#ffffff" style="background-color:#ffffff;">
+        <tr>
+          <!-- LEFT COLUMN: stacked text -->
+          <td valign="middle" bgcolor="#ffffff" style="padding:0; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+            <table cellpadding="0" cellspacing="0" border="0" role="presentation" bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+              <tr data-show-if="name">
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:20px; color:#333333; font-weight:bold; padding:0 0 2px 0;">{{name}}</td>
+              </tr>
+              <tr data-show-if="jobTitleLocal">
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 0 0;">{{jobTitleLocal}}{{slashSuffix}}</td>
+              </tr>
+              <tr data-show-if="jobTitleEng">
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;">{{jobTitleEng}}</td>
+              </tr>
+              <tr data-show-if="phone">
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;">Tel: {{phone}}</td>
+              </tr>
+
+              <tr data-show-if="email">
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333; padding:0 0 2px 0;"><a href="mailto:{{email}}" style="color:#333333; text-decoration:none;">{{email}}</a></td>
+              </tr>
+              <tr>
+                <td bgcolor="#ffffff" style="background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:8px; line-height:8px; height:8px;">&nbsp;</td>
+              </tr>
+              <tr>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333;">Super Prezenty Sp. z o.o.</td>
+              </tr>
+              <tr>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px; color:#333333;">al. Jerozolimskie 146 D, Warszawa</td>
+              </tr>
+              <tr>
+                <td nowrap="nowrap" bgcolor="#ffffff" style="white-space:nowrap; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:19px;"><a href="https://www.superprezenty.pl" style="color:#e21957; text-decoration:underline;">www.superprezenty.pl</a></td>
+              </tr>
+            </table>
+          </td>
+
+          <!-- RIGHT COLUMN: Christmas badge -->
+          <!-- Badge source: 300×365 px (2× export) → displayed at 150×183 px -->
+          <td valign="middle" bgcolor="#ffffff" style="padding:0 0 0 64px; background-color:#ffffff; font-size:0; line-height:0;"><a href="https://www.superprezenty.pl" style="color:#e21957; text-decoration:none;"><img src="{{assetBase}}/assets/christmas-sp.png" width="150" height="183" alt="Super Prezenty. Podaruj prze&#380;ycia, podaruj rado&#347;&#263;!" style="display:block; border:0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:16px; color:#e21957;" /></a></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- FULL-WIDTH: divider + confidentiality disclaimer -->
+  <tr>
+    <td bgcolor="#ffffff" style="padding:12px 3px 0 0; background-color:#ffffff;">
+      <table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%" bgcolor="#ffffff" style="width:100%; background-color:#ffffff;">
+        <tr>
+          <td bgcolor="#ffffff" style="background-color:#ffffff; border-top:1px solid #dddddd; font-size:0; line-height:0; height:1px;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td bgcolor="#ffffff" style="background-color:#ffffff; padding:8px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:10px; line-height:14px; color:#999999; font-style:italic;">The content of this email, including all attachments, is confidential. If you are not the intended recipient of &quot;Super prezenty&quot;, please notify us immediately and delete this email. Any disclosure, copying, distribution or any other use of its content is strictly prohibited.</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>

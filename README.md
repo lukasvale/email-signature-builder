@@ -75,15 +75,13 @@ built from [`templates/index.json`](templates/index.json):
 - `templates`: the template options. `files` maps a country id to an HTML file.
   A country with no file shows as **Coming soon**.
 
-### Add a country version to an existing template
+### Add a country version to a template
 
-For example, the Latvian Christmas signature:
-
-1. Put the badge in `/assets/christmas-ld.png`.
-2. Copy `templates/christmas-gd.html` to `templates/christmas-ld.html`. Change
-   the image, its `alt` text, the link, and take the company text and disclaimer
-   from `templates/ld-default.html`.
-3. In `index.json`, add `"ld": "christmas-ld.html"` to the Christmas `files`.
+1. Put the badge in `/assets/`, for example `summer-ld.png`.
+2. Copy the same template's Lithuanian file to a new file for that country.
+   Change the image, its `alt` text, the link, and take the company text and
+   disclaimer from that country's classic template.
+3. In `index.json`, add the country id and file name to the template's `files`.
 
 ### Add a new template
 
@@ -154,6 +152,16 @@ Images are **not** inside the snippet. They load from GitHub Pages by default,
 so new images must be pushed to `main` first. To host them elsewhere, upload the
 `assets` folder and build with `--assets=https://your-host/path` (the files must
 be reachable at `<that URL>/assets/<file>`).
+
+## Host on your own server
+
+```bash
+node tools/build-package.mjs
+```
+
+This writes `dist/signature-builder.zip`: one `index.html`, the `assets` folder,
+and a `README.txt` with the hosting steps. Emails load images from wherever
+`assets` is served, so that address must be public.
 
 ## Portability to Azure later
 

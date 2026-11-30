@@ -34,7 +34,8 @@ template MUST follow these rules or it will break in someone's inbox.
 - **Never base64-embed images** — Outlook strips embedded base64. Link by URL only.
 
 ## Links
-- Plain `<a href="https://...">`. Force `style="color:#E8731C; text-decoration:none;"`
+- Plain `<a href="https://...">`. Force the brand colour (`#E8731C`; Super
+  Prezenty `#e21957`) with `style="color:…; text-decoration:none;"`
   inline — Outlook recolors unstyled links to its own blue/purple.
 - Use `mailto:` for the email line, optionally `tel:` for phone.
 - Absolute URLs only. No relative links, no JavaScript links.

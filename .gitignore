@@ -1,1 +1,5 @@
 .DS_Store
+
+# Rebuilt by tools/build-package.mjs
+dist/signature-builder/
+dist/signature-builder.zip

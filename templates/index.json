@@ -47,7 +47,9 @@
       "id": "christmas",
       "label": "Christmas",
       "files": {
-        "gd": "christmas-gd.html"
+        "ld": "christmas-ld.html",
+        "gd": "christmas-gd.html",
+        "sp": "christmas-sp.html"
       }
     },
     {

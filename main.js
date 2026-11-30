@@ -440,9 +440,8 @@ function buildCountryPicker() {
     btn.style.setProperty('--i', i);
     btn.innerHTML = `
       <span class="thumb__logo-wrap">
-        <img class="thumb__logo" src="${assetBase}/assets/${escapeHtml(country.logo)}" alt="" />
+        <img class="thumb__logo" src="${assetBase}/assets/${escapeHtml(country.logo)}" alt="${escapeHtml(country.brand)}" />
       </span>
-      <span class="thumb__label">${escapeHtml(country.brand)}</span>
       <span class="thumb__meta"></span>
     `;
     btn.addEventListener('click', () => select({ countryId: country.id }));
