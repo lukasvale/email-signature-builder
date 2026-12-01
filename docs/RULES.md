@@ -21,8 +21,8 @@ template MUST follow these rules or it will break in someone's inbox.
 - **System fonts only:** `font-family: Arial, Helvetica, sans-serif;`. No web fonts.
 
 ## Images
-- **Absolute `https://` URLs only** (Pages-hosted assets). In templates, write
-  the path as `{{assetBase}}/assets/your-image.png` — the app replaces
+- **Absolute `https://` URLs only** (public image host). In templates, write
+  the path as `{{assetBase}}/your-image.png` — the app replaces
   `{{assetBase}}` with the configured absolute base URL (see `/config.js`).
 - **PNG or JPG only — never SVG** (Outlook's Word engine won't render SVG).
 - Export images at **2× display size**, then constrain with `width`/`height`
@@ -50,7 +50,7 @@ Use only the standard token names. Replacement is deterministic string substitut
 | `{{jobTitleEng}}`    | Job title in English                                   |
 | `{{phone}}`          | Phone                                                  |
 | `{{email}}`          | Email                                                  |
-| `{{assetBase}}`      | Configured absolute asset base URL (auto)              |
+| `{{assetBase}}`      | Image folder URL from /config.js                       |
 | `{{titleSep}}`       | `" / "` only when BOTH titles are present, else `""`   |
 
 ### Empty-field collapsing (how to avoid orphan lines / stray separators)
@@ -82,7 +82,7 @@ preview and in the copied signature. See `templates/christmas-gd.html`.
 - [ ] Every style is inlined; no `<style>` blocks or classes
 - [ ] font-family / size / color / line-height set on every text cell
 - [ ] System fonts only
-- [ ] All images are absolute https URLs (`{{assetBase}}/assets/...`), PNG/JPG,
+- [ ] All images are absolute https URLs (`{{assetBase}}/...`), PNG/JPG,
       exported at 2×, with width+height+alt and `display:block`
 - [ ] No SVG, no base64 images
 - [ ] All links have forced inline color + text-decoration

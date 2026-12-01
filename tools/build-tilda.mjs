@@ -4,17 +4,15 @@
 //   node tools/build-tilda.mjs --assets=https://example.com/signatures
 //
 // Output: dist/tilda.html. The app's markup, styles, script, and signature
-// templates are all inside it. Images are not: they are loaded from the asset
-// base below, which must serve /assets/ over public https, permanently, because
-// sent emails keep pointing at those addresses.
+// templates are all inside it. Images are not: they are loaded from the image
+// folder set in config.js (or --assets), which must be public https and
+// permanent, because sent emails keep pointing at those addresses.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { buildSnippet, literal } from './bundle.mjs';
-
-const DEFAULT_ASSETS = 'https://lukasvale.github.io/email-signature-builder';
+import { buildSnippet, configuredAssetBase, literal } from './bundle.mjs';
 
 const assetBase = (
-  process.argv.find((a) => a.startsWith('--assets='))?.slice('--assets='.length) || DEFAULT_ASSETS
+  process.argv.find((a) => a.startsWith('--assets='))?.slice('--assets='.length) || configuredAssetBase()
 ).replace(/\/+$/, '');
 if (!/^https:\/\/[^\s'"\\]+$/.test(assetBase)) {
   throw new Error(`--assets must be an https URL, got: ${assetBase}`);
@@ -25,4 +23,4 @@ ${buildSnippet(literal(assetBase))}`;
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../dist/tilda.html', import.meta.url), snippet);
-console.log(`dist/tilda.html: ${snippet.length} characters, images from ${assetBase}/assets/`);
+console.log(`dist/tilda.html: ${snippet.length} characters, images from ${assetBase}/`);

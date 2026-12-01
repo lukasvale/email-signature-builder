@@ -11,10 +11,13 @@
   --accent-hover:   #d4661a;
   --accent-glow:    rgba(232, 115, 28, 0.18);
   --error:          #dc2626;
-  --error-glow:     rgba(220, 38, 38, 0.12);
-  --error-text:     #b00020;   /* error prose on white surface */
-  --field-tint:       rgba(232, 115, 28, 0.09);   /* empty editable field */
-  --field-tint-hover: rgba(232, 115, 28, 0.16);
+  --error-field:    rgba(220, 38, 38, 0.16);   /* empty field after a refused copy */
+  --error-surface:  #fdecec;
+  --error-text:     #b00020;   /* error prose on white and --error-surface */
+  --field-empty:       rgba(232, 115, 28, 0.22);  /* still to fill in */
+  --field-empty-hover: rgba(232, 115, 28, 0.32);
+  --field-empty-text:  #7c3a06;   /* placeholder, ≥4.5:1 on both tints */
+  --field-tint-hover:  rgba(232, 115, 28, 0.16);  /* filled field on hover */
   --border-hover:   #cac8c4;   /* interactive border on hover */
 
   --radius-sm: 8px;
@@ -341,6 +344,18 @@ body {
   margin: 0;
 }
 
+/* Selecting the preview by hand would copy a signature with empty fields, so
+   only the typed fields can be selected. The Copy button is the way out */
+.sig-card__body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sig-card__body .fz {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* ─── Editable field zones ───────────────────────────────────────────────── */
 
 /* Wrapper — gives us a hover target that covers both text and icon */
@@ -362,26 +377,32 @@ body {
     box-shadow 120ms var(--ease-out);
 }
 
-/* Still to fill in: a soft highlight. The side shadows pad it without moving
-   any text */
+/* Still to fill in: a clear highlight and dashed underline. The side shadows
+   pad it without moving any text */
 .fz:empty {
-  background: var(--field-tint);
-  box-shadow: -3px 0 0 var(--field-tint), 3px 0 0 var(--field-tint);
+  background: var(--field-empty);
+  box-shadow: -3px 0 0 var(--field-empty), 3px 0 0 var(--field-empty);
   text-decoration: none;
 }
 
 /* Ghost placeholder when empty */
 .fz:empty::before {
   content: attr(data-placeholder);
-  color: var(--text-muted);
+  color: var(--field-empty-text);
   pointer-events: none;
-  text-decoration: none;
+  text-decoration: underline dashed var(--accent);
+  text-decoration-thickness: 1.5px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .fz-wrap:hover .fz {
     background: var(--field-tint-hover);
     box-shadow: -3px 0 0 var(--field-tint-hover), 3px 0 0 var(--field-tint-hover);
+  }
+
+  .fz-wrap:hover .fz:empty:not(:focus):not(.fz--error) {
+    background: var(--field-empty-hover);
+    box-shadow: -3px 0 0 var(--field-empty-hover), 3px 0 0 var(--field-empty-hover);
   }
 }
 
@@ -398,16 +419,23 @@ body {
 .fz:empty:focus { caret-color: transparent; }
 
 .fz:empty:focus::before {
+  text-decoration: none;
   box-shadow: -2px 0 0 var(--text);
   animation: caretBlink 1s steps(1, end) infinite;
 }
 
-/* Error state */
-.fz--error {
-  background: rgba(220, 38, 38, 0.09) !important;
-  box-shadow: -3px 0 0 var(--error-glow), 3px 0 0 var(--error-glow) !important;
-  text-decoration: underline solid rgba(220, 38, 38, 0.5) !important;
-  animation: fieldShake 320ms var(--ease-out);
+/* Error state — stays until the field has something in it */
+.fz-wrap .fz.fz--error {
+  background: var(--error-field);
+  box-shadow: -3px 0 0 var(--error-field), 3px 0 0 var(--error-field);
+  text-decoration: underline solid var(--error);
+  text-decoration-thickness: 2px;
+}
+
+.fz.fz--error:empty::before {
+  color: var(--error-text);
+  text-decoration: underline solid var(--error);
+  text-decoration-thickness: 2px;
 }
 
 /* Pencil icon — shown on hover. Takes no width, so the preview spacing
@@ -443,12 +471,16 @@ body {
 /* ─── Edit hint ──────────────────────────────────────────────────────────── */
 .edit-hint {
   margin: 0;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  transition: opacity 400ms var(--ease-out);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
 }
 
-.edit-hint--faded { opacity: 0; }
+.edit-hint--done {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .edit-hint[hidden] { display: none; }
 
 /* ─── Skeleton loader ────────────────────────────────────────────────────── */
@@ -484,42 +516,45 @@ body {
   animation: fadeUp 600ms var(--ease-out) 120ms both;
 }
 
-.actions__text {
-  position: relative;
-}
-
 .actions__hint {
-  display: block;
   font-size: 12px;
   color: var(--text-muted);
   line-height: 1.45;
-  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
-/* Error text sits on top of hint, crossfades in */
-.actions__error {
-  position: absolute;
-  top: 0;
-  left: 0;
-  font-size: 12px;
+/* Where to paste is no help while there is nothing to paste */
+.actions--blocked .actions__hint { visibility: hidden; }
+
+/* ─── Refused-copy alert ─────────────────────────────────────────────────── */
+.copy-alert {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin-top: var(--space-md);
+  padding: var(--space-md);
+  background: var(--error-surface);
+  border: 2px solid var(--error);
+  border-radius: var(--radius-md);
+  color: var(--error-text);
+}
+
+.copy-alert[hidden] { display: none; }
+
+.copy-alert__icon { flex-shrink: 0; }
+
+.copy-alert__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.copy-alert__text {
+  margin: var(--space-2xs) 0 0;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--error);
-  line-height: 1.45;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateY(3px);
-  pointer-events: none;
-  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
-}
-
-.actions--error .actions__hint {
-  opacity: 0;
-  transform: translateY(-3px);
-}
-
-.actions--error .actions__error {
-  opacity: 1;
-  transform: translateY(0);
+  line-height: 1.5;
+  color: var(--text);
 }
 
 /* ─── Copy button ────────────────────────────────────────────────────────── */
@@ -741,14 +776,6 @@ kbd {
 
 @keyframes fieldEnter {
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes fieldShake {
-  0%, 100% { transform: translateX(0); }
-  15%       { transform: translateX(-4px); }
-  35%       { transform: translateX(3px); }
-  55%       { transform: translateX(-2px); }
-  75%       { transform: translateX(2px); }
 }
 
 @keyframes caretBlink {

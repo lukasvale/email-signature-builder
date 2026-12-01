@@ -18,7 +18,16 @@ const compactHtml = (html) =>
 // A JS literal that is safe inside a <script> element.
 const literal = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-// assetBaseExpression is the JavaScript that yields where /assets/ is served from.
+const ASSET_LINE = /^export const ASSET_BASE_URL = '([^'\n]*)';$/m;
+
+// The image folder set in config.js, or '' when none is set.
+export function configuredAssetBase() {
+  const match = read('config.js').match(ASSET_LINE);
+  if (!match) throw new Error('config.js: ASSET_BASE_URL line not found');
+  return match[1].trim().replace(/\/+$/, '');
+}
+
+// assetBaseExpression is the JavaScript that yields the folder holding the images.
 export function buildSnippet(assetBaseExpression) {
   // ─── Markup ────────────────────────────────────────────────────────────────
   const page = read('index.html');
@@ -43,8 +52,10 @@ export function buildSnippet(assetBaseExpression) {
   }
 
   // ─── Script ────────────────────────────────────────────────────────────────
-  const config = swap(read('config.js'), "export const ASSET_BASE_URL = '';",
-    `const ASSET_BASE_URL = ${assetBaseExpression};`).replace(/^export /gm, '');
+  configuredAssetBase(); // fails if the line replaced below has moved
+  const config = read('config.js')
+    .replace(ASSET_LINE, () => `const ASSET_BASE_URL = ${assetBaseExpression};`)
+    .replace(/^export /gm, '');
   const app = swap(read('main.js'), "import { resolveAssetBase } from './config.js';\n", '');
   const code = `${config}\n${app}`;
   if (/<\/?script/i.test(code)) throw new Error('script source must not contain a <script> tag');

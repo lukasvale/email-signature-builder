@@ -4,20 +4,17 @@
 // ABSOLUTE https URLs (relative paths would break once pasted). The render
 // step replaces the {{assetBase}} token in templates with the value below.
 //
-// Leave this BLANK to auto-derive the base from wherever the app is hosted.
-// That makes the app portable with zero edits: served from
-// https://org.github.io/repo/ it produces https://org.github.io/repo/assets/...,
-// and moving to Azure Static Web Apps or a custom domain "just works".
+// This is the folder that holds the image files themselves (no trailing slash).
+// The files there must stay public and keep their names, because sent emails
+// keep pointing at them. New or changed images must be uploaded there; the
+// copies in /assets/ are not what recipients see.
 //
-// Set it explicitly (no trailing slash) only if your assets live somewhere
-// other than where the app is served, e.g.:
-//   export const ASSET_BASE_URL = 'https://org.github.io/repo';
-export const ASSET_BASE_URL = '';
+// Leave it BLANK to load images from the /assets/ folder next to the app.
+export const ASSET_BASE_URL = 'https://assets.geradovana.lt/files/uploaded/rte/Signatures';
 
 // Resolves the effective base URL with no trailing slash.
 export function resolveAssetBase() {
   const explicit = ASSET_BASE_URL.trim();
   if (explicit) return explicit.replace(/\/+$/, '');
-  // Directory that contains index.html, as an absolute URL.
-  return new URL('.', window.location.href).href.replace(/\/+$/, '');
+  return new URL('assets', window.location.href).href;
 }

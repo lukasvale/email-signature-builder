@@ -8,10 +8,11 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildSnippet } from './bundle.mjs';
+import { buildSnippet, configuredAssetBase, literal } from './bundle.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 const folder = new URL('signature-builder/', dist);
+const assetBase = configuredAssetBase();
 
 const page = `<!DOCTYPE html>
 <html lang="en">
@@ -22,11 +23,10 @@ const page = `<!DOCTYPE html>
 <title>Email Signature Builder</title>
 <style>body { margin: 0; background: #edeae4; }</style>
 <script>
-// Where signature images are loaded from, by everyone who receives an email.
-// Leave empty to use the address this page is served from. If that address only
-// works inside your network, put a public https address here instead: the
-// folder that contains /assets/, for example 'https://example.com/signatures'.
-window.SIGNATURE_ASSET_BASE = '';
+// The folder signature images are loaded from, by everyone who receives an email.
+// It must be a public https address that holds the image files. Leave empty to
+// use the assets folder next to this page.
+window.SIGNATURE_ASSET_BASE = ${literal(assetBase)};
 </script>
 </head>
 <body>
@@ -43,16 +43,20 @@ your computer will produce signatures with broken images.
 
 IMPORTANT: images in sent emails
 --------------------------------
-Signatures do not contain their images. Each email loads them from
-<address of this folder>/assets/. So that address must:
+Signatures do not contain their images. Each email loads them from:
+
+  ${assetBase || '<address of this folder>/assets'}/
+
+That address must:
 
   1. open for people OUTSIDE your company, without VPN or login;
   2. use https;
   3. stay the same for as long as you want old emails to show images. Do not
-     rename or delete files in assets/.
+     rename or delete the files there.
 
-If this site is internal only, publish the assets folder somewhere public and
-set SIGNATURE_ASSET_BASE near the top of index.html to that address.
+The assets/ folder here holds copies of those images. To use another image
+folder, upload them there and change SIGNATURE_ASSET_BASE near the top of
+index.html.
 
 To check: copy a signature, email it to a personal address, and open it on a
 phone that is not on the company network.

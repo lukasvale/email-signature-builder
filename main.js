@@ -18,6 +18,7 @@ const els = {
   skeleton:    root.getElementById('skeleton'),
   copyBtn:     root.getElementById('copyBtn'),
   actionsRow:  root.getElementById('actionsRow'),
+  copyAlert:   root.getElementById('copyAlert'),
   editHint:    root.getElementById('editHint'),
   manual:      root.getElementById('manualFallback'),
   manualStage: root.getElementById('manualStage'),
@@ -47,7 +48,7 @@ let fieldPlaceholders = {
   email:         'name@example.com',
 };
 
-let hintFaded = false;
+let copyBlocked = false;      // a copy was refused and fields are still empty
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
@@ -190,11 +191,6 @@ function attachFieldListeners() {
 
     // ── Event handlers ──────────────────────────────────────────────────
 
-    span.addEventListener('focus', () => {
-      fadeHint();
-      span.classList.remove('fz--error');
-    });
-
     span.addEventListener('input', () => {
       fieldValues[field] = span.innerText.replace(/[\r\n]/g, '').trim();
       // Browsers can leave a <br> behind, which would hide the placeholder.
@@ -203,6 +199,7 @@ function attachFieldListeners() {
         updateSeparators();
       }
       fitSignature();
+      updateCompleteness();
     });
 
     // No newlines — Enter blurs, Tab moves to next/prev field
@@ -233,12 +230,6 @@ function navigateField(currentSpan, direction) {
   const next  = spans[spans.indexOf(currentSpan) + direction];
   if (next) next.focus();
   else currentSpan.blur();
-}
-
-function fadeHint() {
-  if (hintFaded || !els.editHint) return;
-  hintFaded = true;
-  els.editHint.classList.add('edit-hint--faded');
 }
 
 // ─── Copy-time render ─────────────────────────────────────────────────────
@@ -297,18 +288,52 @@ function readEditableValues() {
   return data;
 }
 
-function validateAndHighlight(data) {
-  let valid = true;
-  // Only fields the current template actually shows can be required.
-  FIELD_IDS.forEach((id) => {
-    const span = els.preview.querySelector(`[data-field="${id}"]`);
-    if (span && !data[id]) {
-      span.classList.remove('fz--error');
-      requestAnimationFrame(() => span.classList.add('fz--error'));
-      valid = false;
-    }
+// Only fields the current template actually shows can be required.
+function emptyFields(data) {
+  return FIELD_IDS.filter(
+    (id) => !data[id] && els.preview.querySelector(`[data-field="${id}"]`)
+  );
+}
+
+// Keeps the line under the preview, the red fields, and the alert in step with
+// what is still empty.
+function updateCompleteness() {
+  const missing = emptyFields(readEditableValues());
+  if (!missing.length) copyBlocked = false;
+
+  els.editHint.textContent = missing.length
+    ? 'Fill in all highlighted fields before you copy'
+    : 'All fields filled. You can copy your signature.';
+  els.editHint.classList.toggle('edit-hint--done', !missing.length);
+
+  els.preview.querySelectorAll('.fz').forEach((span) => {
+    span.classList.toggle('fz--error', copyBlocked && missing.includes(span.dataset.field));
   });
-  return valid;
+
+  els.copyAlert.hidden = !copyBlocked;
+  els.actionsRow.classList.toggle('actions--blocked', copyBlocked);
+}
+
+const SHAKE = [0, -6, 5, -3, 2, 0].map((x) => ({ transform: `translateX(${x}px)` }));
+
+// A short sideways shake. Calling it again replays it.
+function shake(el) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate(SHAKE, { duration: 380, easing: 'ease-out' });
+}
+
+// Refuses the copy: says so, marks the empty fields, and puts the cursor in the
+// first one.
+function blockCopy(firstMissing) {
+  copyBlocked = true;
+  updateCompleteness();
+  showCopyError();
+  shake(els.copyBtn);
+  shake(els.copyAlert);
+
+  const span = els.preview.querySelector(`[data-field="${firstMissing}"]`);
+  span.focus({ preventScroll: true });
+  span.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 // ─── Template loading ──────────────────────────────────────────────────────
@@ -388,6 +413,9 @@ async function select({ templateId = selectedTemplateId, countryId = selectedCou
   // Nothing from the previous selection may be copied while this one loads.
   currentTemplateText = '';
   setCopyAvailable(false);
+  copyBlocked = false;
+  els.copyAlert.hidden = true;
+  els.actionsRow.classList.remove('actions--blocked');
   els.manual.hidden = true;
   els.unavailable.hidden = true;
   els.pickerStatus.textContent = '';
@@ -403,6 +431,7 @@ async function select({ templateId = selectedTemplateId, countryId = selectedCou
     if (request !== loadRequest) return;
     currentTemplateText = text;
     renderEditable();
+    updateCompleteness();
     setCopyAvailable(true);
   } catch (_) {
     if (request !== loadRequest) return;
@@ -440,7 +469,7 @@ function buildCountryPicker() {
     btn.style.setProperty('--i', i);
     btn.innerHTML = `
       <span class="thumb__logo-wrap">
-        <img class="thumb__logo" src="${assetBase}/assets/${escapeHtml(country.logo)}" alt="${escapeHtml(country.brand)}" />
+        <img class="thumb__logo" src="${assetBase}/${escapeHtml(country.logo)}" alt="${escapeHtml(country.brand)}" />
       </span>
       <span class="thumb__meta"></span>
     `;
@@ -453,18 +482,16 @@ function buildCountryPicker() {
 
 function showCopied() {
   els.copyBtn.dataset.state = 'copied';
+  clearTimeout(showCopyError._t);
   clearTimeout(showCopied._t);
   showCopied._t = setTimeout(() => { els.copyBtn.dataset.state = 'idle'; }, 2200);
 }
 
 function showCopyError() {
   els.copyBtn.dataset.state = 'error';
-  els.actionsRow.classList.add('actions--error');
+  clearTimeout(showCopied._t);
   clearTimeout(showCopyError._t);
-  showCopyError._t = setTimeout(() => {
-    els.copyBtn.dataset.state = 'idle';
-    els.actionsRow.classList.remove('actions--error');
-  }, 2000);
+  showCopyError._t = setTimeout(() => { els.copyBtn.dataset.state = 'idle'; }, 2600);
 }
 
 function plainText() {
@@ -498,12 +525,13 @@ async function copySignature() {
   if (!currentTemplateText) return;
 
   const data = readEditableValues();
-  if (!validateAndHighlight(data)) {
-    showCopyError();
-    const firstError = els.preview.querySelector('.fz--error');
-    if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const [firstMissing] = emptyFields(data);
+  if (firstMissing) {
+    blockCopy(firstMissing);
     return;
   }
+  // A box left over from an earlier attempt would hold outdated details.
+  els.manual.hidden = true;
 
   const html  = render(currentTemplateText, data, fitSignature());
   const text  = plainText();

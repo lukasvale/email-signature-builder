@@ -13,7 +13,7 @@ live preview → click **Copy signature** → paste into Outlook / Gmail / Apple
 /                       app source (index.html, main.js, styles.css, config.js)
 /templates/             one .html file per signature template (tokenized)
 /templates/index.json   registry the pickers read: countries, templates, defaults
-/assets/                logos + social icons (PNG, served by Pages as public URLs)
+/assets/                source copies of the images (the live ones are on the image host)
 /docs/RULES.md          the HTML-email ruleset + new-template checklist
 /.github/workflows/     Pages build + deploy workflow
 ```
@@ -32,8 +32,8 @@ python3 -m http.server 8000
 
 (Any static server works, e.g. `npx serve`.)
 
-> Before the assets are live on a host, the preview may show broken image icons
-> (you'll see the `alt` text). That's expected — see the path rule below.
+> The preview loads images from the image host, so a new image shows as broken
+> (you'll see the `alt` text) until it is uploaded there. See the path rule below.
 
 ## One-time setup (GitHub Pages)
 
@@ -46,23 +46,24 @@ python3 -m http.server 8000
 ## Relative vs. absolute paths (important)
 
 - **The app** references its own files with **relative** paths (`./styles.css`,
-  `./templates/...`, `./assets/...`) so it runs unchanged from a Pages subpath,
-  a domain root, or Azure later.
+  `./templates/...`) so it runs unchanged from a Pages subpath, a domain root,
+  or Azure later.
 - **Signature templates** reference images with **absolute `https://` URLs**,
   because the signature travels into recipients' inboxes where relative paths
-  would break. Templates write image paths as `{{assetBase}}/assets/...`.
+  would break. Templates write image paths as `{{assetBase}}/your-image.png`.
 
-`{{assetBase}}` comes from a single config value in [`config.js`](config.js):
+`{{assetBase}}` is the folder holding the image files, set once in
+[`config.js`](config.js) as `ASSET_BASE_URL`. It is currently:
 
-- Leave `ASSET_BASE_URL` **blank** (default) and it auto-derives from wherever
-  the app is hosted. Deployed at `https://org.github.io/repo/`, copied
-  signatures get `https://org.github.io/repo/assets/...` with zero edits. This
-  is also why moving to **Azure Static Web Apps** needs no code change.
-- Or set it explicitly (no trailing slash) if assets live elsewhere:
-  `export const ASSET_BASE_URL = 'https://org.github.io/repo';`
+```
+https://assets.geradovana.lt/files/uploaded/rte/Signatures
+```
 
-> Note: only copy a signature for real use from the **deployed** site. Copying
-> while running on `localhost` would embed `localhost` image URLs.
+Upload new images there, under the same file names as in `/assets/`. Sent emails
+keep pointing at those files, so don't rename or delete them.
+
+If `ASSET_BASE_URL` is left **blank**, images load from the `/assets/` folder
+next to the app. Don't copy real signatures that way from `localhost`.
 
 ## Templates and countries
 
@@ -77,7 +78,8 @@ built from [`templates/index.json`](templates/index.json):
 
 ### Add a country version to a template
 
-1. Put the badge in `/assets/`, for example `summer-ld.png`.
+1. Put the badge in `/assets/`, for example `summer-ld.png`, and upload it to
+   the image host.
 2. Copy the same template's Lithuanian file to a new file for that country.
    Change the image, its `alt` text, the link, and take the company text and
    disclaimer from that country's classic template.
@@ -96,7 +98,9 @@ built from [`templates/index.json`](templates/index.json):
 
 ## How to add / replace images
 
-Drop PNG files into `/assets/`. Requirements:
+Drop PNG files into `/assets/` and upload them to the image host. For a changed
+image, a new file name is safest, so older emails keep the old picture.
+Requirements:
 
 - **PNG, transparent background, exported at 2× display size.**
 - No SVG, no base64.
@@ -117,7 +121,12 @@ Expected dimensions for the LD assets (replace the generated placeholders):
 
 ## The Copy button
 
-Places the rendered signature on the clipboard as **`text/html`** (with a
+Every field in the preview is required. While one is empty, the button copies
+nothing, shakes, shows a "Nothing was copied" alert, marks the empty fields
+red, and moves the cursor to the first of them. The preview text can't be selected by hand (only the typed
+fields can), so this check can't be skipped with Ctrl+C.
+
+When all fields are filled, it places the rendered signature on the clipboard as **`text/html`** (with a
 `text/plain` fallback) using the async Clipboard API + `ClipboardItem`, so it
 pastes as a *formatted* signature — not visible HTML source. If the browser
 lacks `ClipboardItem`, it falls back to a hidden contenteditable + `execCommand`,
@@ -148,10 +157,10 @@ This writes `dist/tilda.html`, one snippet holding the whole app. On Tilda:
 
 Rebuild and paste again after any change to the app or the templates.
 
-Images are **not** inside the snippet. They load from GitHub Pages by default,
-so new images must be pushed to `main` first. To host them elsewhere, upload the
-`assets` folder and build with `--assets=https://your-host/path` (the files must
-be reachable at `<that URL>/assets/<file>`).
+Images are **not** inside the snippet. They load from the image folder in
+`config.js`. To build against another folder, use
+`--assets=https://your-host/path` (the files must be reachable at
+`<that URL>/<file>`).
 
 ## Host on your own server
 
@@ -159,9 +168,9 @@ be reachable at `<that URL>/assets/<file>`).
 node tools/build-package.mjs
 ```
 
-This writes `dist/signature-builder.zip`: one `index.html`, the `assets` folder,
-and a `README.txt` with the hosting steps. Emails load images from wherever
-`assets` is served, so that address must be public.
+This writes `dist/signature-builder.zip`: one `index.html`, copies of the images
+in `assets`, and a `README.txt` with the hosting steps. Emails load images from
+the image folder in `config.js`.
 
 ## Portability to Azure later
 

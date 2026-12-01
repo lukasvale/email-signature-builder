@@ -50,7 +50,7 @@
           <div class="sk-line" style="width:48%"></div>
         </div>
       </div>
-      <p class="edit-hint" id="editHint">Click a highlighted field to type your details</p>
+      <p class="edit-hint" id="editHint">Fill in all highlighted fields before you copy</p>
       <p class="visually-hidden" id="pickerStatus" role="status"></p>
     </div>
 
@@ -64,7 +64,7 @@
             <line x1="6.5" y1="3.5" x2="6.5" y2="6.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
             <circle cx="6.5" cy="8.75" r="0.8" fill="currentColor"/>
           </svg>
-          Fill in all fields
+          Nothing copied
         </span>
         <span class="btn__text btn__text--done" aria-hidden="true">
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -73,9 +73,19 @@
           Copied
         </span>
       </button>
-      <div class="actions__text">
-        <span class="actions__hint">Paste in Outlook → File → Options → Mail → Signatures</span>
-        <span class="actions__error">Please fill in the highlighted fields.</span>
+      <span class="actions__hint">Paste in Outlook → File → Options → Mail → Signatures</span>
+    </div>
+
+    <!-- Shown after a copy attempt with empty fields; stays until all are filled -->
+    <div id="copyAlert" class="copy-alert" role="alert" hidden>
+      <svg class="copy-alert__icon" width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M11 2.5L20.5 19H1.5L11 2.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <line x1="11" y1="8.5" x2="11" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="11" cy="16" r="1.1" fill="currentColor"/>
+      </svg>
+      <div>
+        <p class="copy-alert__title">Nothing was copied</p>
+        <p class="copy-alert__text">Fill in all the fields, then press Copy signature again.</p>
       </div>
     </div>
 
@@ -101,8 +111,8 @@
         <li class="guide__step">
           <span class="guide__num">2</span>
           <div class="guide__body">
-            <strong class="guide__step-title">Fill in your details</strong>
-            <p class="guide__step-desc">Click directly on any highlighted text in the signature preview to edit it: name, job title, phone, and email. Use <kbd>Tab</kbd> to jump between fields.</p>
+            <strong class="guide__step-title">Fill in all your details</strong>
+            <p class="guide__step-desc">Click directly on any highlighted text in the signature preview to edit it: name, job title, phone, and email. <strong>Every field is required.</strong> Use <kbd>Tab</kbd> to jump between fields.</p>
           </div>
         </li>
 
@@ -110,7 +120,7 @@
           <span class="guide__num">3</span>
           <div class="guide__body">
             <strong class="guide__step-title">Copy the signature</strong>
-            <p class="guide__step-desc">Click <strong>Copy signature</strong>. The formatted HTML signature is copied to your clipboard, ready to paste.</p>
+            <p class="guide__step-desc">Click <strong>Copy signature</strong>. The formatted HTML signature is copied to your clipboard, ready to paste. Nothing is copied while a field is empty.</p>
           </div>
         </li>
 
